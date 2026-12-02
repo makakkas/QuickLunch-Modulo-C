@@ -1,4 +1,4 @@
-# QuickLunch - Módulo C: Cocina
+# QuickLunch - Módulo C: Cocina v1.0-EV3.
 
 Aplicación web para que el personal de cocina consulte los pedidos confirmados, calcule las porciones que debe preparar y actualice el estado de preparación.
 
