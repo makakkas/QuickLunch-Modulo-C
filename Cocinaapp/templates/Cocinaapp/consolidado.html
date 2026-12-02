@@ -1,12 +1,10 @@
-
 {% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QuickLunch | Consolidado</title>
-
+    <title>QuickLunch | Consolidado de Cocina</title>
     <link rel="stylesheet" href="{% static 'Cocinaapp/cocina.css' %}">
 </head>
 <body>
@@ -17,8 +15,9 @@
 
         <h3>Gestión de cocina</h3>
 
-        <a href="{% url 'lista_pedidos' %}">Pedidos</a>
-        <a href="{% url 'consolidado_cocina' %}" class="active">Consolidado</a>
+        <a href="{% url 'lista_pedidos' %}?fecha={{ fecha|date:'Y-m-d' }}">Pedidos</a>
+        <a href="{% url 'consolidado_cocina' %}?fecha={{ fecha|date:'Y-m-d' }}" class="active">Consolidado</a>
+        <a href="{% url 'historial_operaciones' %}?fecha={{ fecha|date:'Y-m-d' }}">Historial</a>
     </aside>
 
     <main class="main-content">
@@ -26,36 +25,46 @@
         <header class="topbar">
             <div>
                 <h1>Consolidado de Cocina</h1>
-                <p>Consulta las cantidades totales de productos que debes preparar.</p>
+                <p>Totales de porciones calculados desde la base de datos para pedidos confirmados.</p>
             </div>
 
-            <div class="user-badge">
-                Cocina | {{ request.user.username }}
+            <div class="topbar-actions">
+                <div class="user-badge">
+                    Cocina | {{ request.user.username }}
+                </div>
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+                </form>
             </div>
-            <form method="POST" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Cerrar sesión</button>
-            </form>
         </header>
 
-        <section class="stats-grid">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert-message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <section class="stats-grid stats-grid-3">
 
             <article class="stat-card">
                 <h3>Productos a preparar</h3>
                 <div class="number">{{ productos|length }}</div>
-                <p class="description">Productos diferentes</p>
+                <p class="description">Productos diferentes confirmados</p>
+            </article>
+
+            <article class="stat-card">
+                <h3>Total de porciones</h3>
+                <div class="number">{{ total_porciones|default:0 }}</div>
+                <p class="description">Suma total excluyendo cancelados</p>
             </article>
 
             <article class="stat-card">
                 <h3>Fecha consultada</h3>
-                <div class="number">{{ fecha }}</div>
-                <p class="description">Fecha de servicio</p>
-            </article>
-
-            <article class="stat-card">
-                <h3>Pedidos</h3>
-                <div class="number">Σ</div>
-                <p class="description">Cantidades agrupadas</p>
+                <div class="number">{{ fecha|date:"d/m/Y" }}</div>
+                <p class="description">Fecha de servicio ({{ fecha|date:"Y-m-d" }})</p>
             </article>
 
         </section>
@@ -66,12 +75,16 @@
 
                 <div class="filter-group">
                     <label for="fecha">Fecha de servicio</label>
-                    <input type="date" name="fecha" id="fecha" value="{{ fecha }}">
+                    <input type="date" name="fecha" id="fecha" value="{{ fecha|date:'Y-m-d' }}">
                 </div>
 
                 <button type="submit" class="btn btn-primary">
                     Consultar consolidado
                 </button>
+
+                <a href="{% url 'consolidado_cocina' %}" class="btn btn-secondary">
+                    Hoy
+                </a>
 
             </form>
 
@@ -80,7 +93,8 @@
         <section class="table-panel">
 
             <div class="table-header">
-                <h2>Productos y cantidades</h2>
+                <h2>Productos y cantidades totales</h2>
+                <span class="table-subtitle">Agrupación ORM (Sum) sobre pedidos confirmados.</span>
             </div>
 
             <div class="table-container">
@@ -112,7 +126,7 @@
                         <tr>
                             <td colspan="2">
                                 <div class="empty-state">
-                                    No existen productos para preparar en esta fecha.
+                                    No hay pedidos confirmados para esta fecha.
                                 </div>
                             </td>
                         </tr>
@@ -126,8 +140,8 @@
 
         </section>
 
-        <p style="margin-top: 20px;">
-            <a href="{% url 'lista_pedidos' %}" class="btn btn-primary">
+        <p>
+            <a href="{% url 'lista_pedidos' %}?fecha={{ fecha|date:'Y-m-d' }}" class="btn btn-primary">
                 Volver a pedidos
             </a>
         </p>
@@ -136,3 +150,4 @@
 
 </body>
 </html>
+

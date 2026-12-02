@@ -4,8 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QuickLunch | Cocina</title>
-
+    <title>QuickLunch | Cocina - Pedidos</title>
     <link rel="stylesheet" href="{% static 'Cocinaapp/cocina.css' %}">
 </head>
 <body>
@@ -16,8 +15,9 @@
 
         <h3>Gestión de cocina</h3>
 
-        <a href="{% url 'lista_pedidos' %}" class="active">Pedidos</a>
-        <a href="{% url 'consolidado_cocina' %}">Consolidado</a>
+        <a href="{% url 'lista_pedidos' %}?fecha={{ fecha|date:'Y-m-d' }}" class="active">Pedidos</a>
+        <a href="{% url 'consolidado_cocina' %}?fecha={{ fecha|date:'Y-m-d' }}">Consolidado</a>
+        <a href="{% url 'historial_operaciones' %}?fecha={{ fecha|date:'Y-m-d' }}">Historial</a>
     </aside>
 
     <main class="main-content">
@@ -25,17 +25,19 @@
         <header class="topbar">
             <div>
                 <h1>Panel de Cocina</h1>
-                <p>Gestiona y supervisa los pedidos de alimentación.</p>
+                <p>Gestiona y supervisa los pedidos confirmados de alimentación.</p>
             </div>
 
-            <div class="user-badge">
-                Cocina | {{ request.user.username }}
-            </div>
+            <div class="topbar-actions">
+                <div class="user-badge">
+                    Cocina | {{ request.user.username }}
+                </div>
 
-            <form method="POST" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Cerrar sesión</button>
-            </form>
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+                </form>
+            </div>
         </header>
 
         {% if messages %}
@@ -51,20 +53,28 @@
             <article class="stat-card">
                 <h3>Pedidos visibles</h3>
                 <div class="number">{{ pedidos|length }}</div>
-                <p class="description">Pedidos confirmados</p>
+                <p class="description">De {{ total_confirmados }} confirmados en la fecha</p>
+            </article>
+
+            <article class="stat-card">
+                <h3>Progreso del día</h3>
+                <div class="number">{{ total_preparados }} / {{ total_confirmados }}</div>
+                <p class="description">
+                    Pend.: {{ total_pendientes }} · En prep.: {{ total_en_preparacion }}
+                </p>
             </article>
 
             <article class="stat-card">
                 <h3>Fecha de servicio</h3>
-                <div class="number">{{ fecha }}</div>
-                <p class="description">Fecha seleccionada</p>
+                <div class="number">{{ fecha|date:"d/m/Y" }}</div>
+                <p class="description">Fecha seleccionada ({{ fecha|date:"Y-m-d" }})</p>
             </article>
 
             <article class="stat-card">
                 <h3>Consolidado</h3>
-                <div class="number">+</div>
+                <div class="number">Σ</div>
                 <p class="description">
-                    <a href="{% url 'consolidado_cocina' %}">Consultar porciones</a>
+                    <a href="{% url 'consolidado_cocina' %}?fecha={{ fecha|date:'Y-m-d' }}">Consultar porciones totales →</a>
                 </p>
             </article>
 
@@ -103,6 +113,10 @@
                     Aplicar filtros
                 </button>
 
+                <a href="{% url 'lista_pedidos' %}" class="btn btn-secondary">
+                    Hoy / Limpiar
+                </a>
+
             </form>
 
         </section>
@@ -110,7 +124,8 @@
         <section class="table-panel">
 
             <div class="table-header">
-                <h2>Listado de pedidos</h2>
+                <h2>Listado de pedidos confirmados</h2>
+                <span class="table-subtitle">Los pedidos cancelados se excluyen automáticamente de la operación.</span>
             </div>
 
             <div class="table-container">
@@ -120,9 +135,9 @@
                         <tr>
                             <th>Pedido</th>
                             <th>Trabajador</th>
-                            <th>Productos</th>
+                            <th>Productos y cantidades</th>
                             <th>Estado</th>
-                            <th>Acciones</th>
+                            <th>Acciones y trazabilidad</th>
                         </tr>
                     </thead>
 
@@ -132,26 +147,27 @@
 
                         <tr>
 
-                            <!-- Número de pedido -->
                             <td>
                                 <span class="order-id">#{{ pedido.id }}</span>
                             </td>
 
-                            <!-- Trabajador -->
                             <td>
-                                {{ pedido.usuario.username }}
+                                <strong>{{ pedido.usuario.get_full_name|default:pedido.usuario.username }}</strong>
+                                {% if pedido.usuario.get_full_name %}
+                                    <span class="worker-sub">@{{ pedido.usuario.username }}</span>
+                                {% endif %}
                             </td>
 
-                            <!-- Productos y cantidades -->
                             <td>
                                 <div class="products-list">
                                     {% for detalle in pedido.detalles.all %}
-                                        {{ detalle.producto.nombre }} × {{ detalle.cantidad }}<br>
+                                        {{ detalle.producto.nombre }} × <strong>{{ detalle.cantidad }}</strong><br>
+                                    {% empty %}
+                                        <span class="description">Sin productos asociados</span>
                                     {% endfor %}
                                 </div>
                             </td>
 
-                            <!-- Estado de preparación -->
                             <td>
                                 {% if pedido.estado_preparacion == "pendiente" %}
                                     <span class="status status-pendiente">Pendiente</span>
@@ -164,45 +180,55 @@
                                 {% endif %}
                             </td>
 
-                            <!-- Acciones: avanzar o retroceder -->
                             <td>
+                                <div class="action-stack">
 
-                                {% if pedido.estado_preparacion == "pendiente" %}
+                                    <div class="action-row">
+                                        {% if pedido.estado_preparacion == "pendiente" %}
+                                            <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="estado" value="en_preparacion">
+                                                <input type="hidden" name="fecha_retorno" value="{{ fecha|date:'Y-m-d' }}">
+                                                <button type="submit" class="btn btn-primary btn-sm">Iniciar preparación</button>
+                                            </form>
 
-                                    <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="estado" value="en_preparacion">
-                                        <button type="submit" class="btn btn-primary">Iniciar preparación</button>
-                                    </form>
+                                        {% elif pedido.estado_preparacion == "en_preparacion" %}
+                                            <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="estado" value="preparado">
+                                                <input type="hidden" name="fecha_retorno" value="{{ fecha|date:'Y-m-d' }}">
+                                                <button type="submit" class="btn btn-primary btn-sm">Marcar preparado</button>
+                                            </form>
 
-                                {% elif pedido.estado_preparacion == "en_preparacion" %}
+                                        {% elif pedido.estado_preparacion == "preparado" %}
+                                            <span class="description">Preparación completada</span>
+                                        {% endif %}
 
-                                    <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="estado" value="preparado">
-                                        <button type="submit" class="btn btn-primary">Marcar preparado</button>
-                                    </form>
+                                        <a href="{% url 'historial_pedido' pedido.id %}" class="btn btn-secondary btn-sm">
+                                            Ver historial ({{ pedido.historial_estados.all|length }})
+                                        </a>
+                                    </div>
 
-                                    <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}" style="margin-top: 8px;">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="estado" value="pendiente">
-                                        <input type="text" name="justificacion" placeholder="Motivo del retroceso">
-                                        <button type="submit" class="btn">Volver a pendiente</button>
-                                    </form>
+                                    {% if pedido.estado_preparacion == "en_preparacion" %}
+                                        <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}" class="retroceso-form">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="estado" value="pendiente">
+                                            <input type="hidden" name="fecha_retorno" value="{{ fecha|date:'Y-m-d' }}">
+                                            <input type="text" name="justificacion" class="retroceso-input" placeholder="Motivo del retroceso">
+                                            <button type="submit" class="btn btn-outline btn-sm">Volver a pendiente</button>
+                                        </form>
 
-                                {% elif pedido.estado_preparacion == "preparado" %}
+                                    {% elif pedido.estado_preparacion == "preparado" %}
+                                        <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}" class="retroceso-form">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="estado" value="en_preparacion">
+                                            <input type="hidden" name="fecha_retorno" value="{{ fecha|date:'Y-m-d' }}">
+                                            <input type="text" name="justificacion" class="retroceso-input" placeholder="Motivo del retroceso">
+                                            <button type="submit" class="btn btn-outline btn-sm">Volver a en preparación</button>
+                                        </form>
+                                    {% endif %}
 
-                                    <span class="description">Pedido finalizado</span>
-
-                                    <form method="POST" action="{% url 'actualizar_pedido' pedido.id %}" style="margin-top: 8px;">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="estado" value="en_preparacion">
-                                        <input type="text" name="justificacion" placeholder="Motivo del retroceso">
-                                        <button type="submit" class="btn">Volver a en preparación</button>
-                                    </form>
-
-                                {% endif %}
-
+                                </div>
                             </td>
 
                         </tr>
@@ -212,7 +238,7 @@
                         <tr>
                             <td colspan="5">
                                 <div class="empty-state">
-                                    No existen pedidos para los filtros seleccionados.
+                                    No hay pedidos confirmados para los filtros seleccionados en la fecha {{ fecha|date:"d/m/Y" }}.
                                 </div>
                             </td>
                         </tr>

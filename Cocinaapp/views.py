@@ -1,118 +1,158 @@
-from django.shortcuts import render
-from django.utils import timezone
-from .decorators import rol_requerido
-from .services import verificar_rol, obtener_consolidado
-from .models import Pedido
 from datetime import date
+
+from django.shortcuts import render, redirect
+from django.utils import timezone
 from django.contrib import messages
-from django.shortcuts import redirect
-from .services import cambiar_estado_pedido
-from django.core.exceptions import PermissionDenied
 from django.contrib.auth.views import LoginView
-from .models import Historial
+from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError
 
-# Create your views here.
+from .decorators import rol_requerido
+from .models import Pedido, EstadoPreparacion, Historial
+from .services import (
+    obtener_pedidos_confirmados,
+    obtener_consolidado,
+    cambiar_estado_pedido,
+)
 
-##QUE HACE LISTA DE PEDIDOS:
 
-#Fecha: permite consultar los pedidos de una fecha; si no se especifica, utiliza la fecha actual.
-#Pedidos: obtiene los pedidos confirmados desde la base de datos.
-#Trabajador: obtiene el usuario asociado al pedido.
-#Detalles: carga los productos y sus cantidades.
-#Filtro: permite filtrar por pendiente, en_preparacion o preparado.
-#Acceso: exige pertenecer al grupo Cocina.
+def obtener_fecha(request, mensaje):
+    fecha_texto = request.GET.get("fecha", "").strip()
+
+    if not fecha_texto:
+        return timezone.localdate()
+
+    try:
+        return date.fromisoformat(fecha_texto)
+    except ValueError:
+        messages.warning(request, mensaje)
+        return timezone.localdate()
 
 
 @rol_requerido("Cocina")
 def lista_pedidos(request):
-    fecha = request.GET.get("fecha", "")
+    fecha = obtener_fecha(request, "La fecha no es válida. Se mostrarán los pedidos de hoy.")
+    estado = request.GET.get("estado", "").strip()
 
-    try:
-        fecha = date.fromisoformat(fecha)
-    except (ValueError, TypeError):
-        fecha = timezone.localdate()
+    estados_validos = ["pendiente", "en_preparacion", "preparado"]
+    if estado not in estados_validos:
+        estado = ""
 
-    estado = request.GET.get("estado", "")
+    pedidos = obtener_pedidos_confirmados(fecha, estado)
+    pedidos_del_dia = Pedido.objects.filter(fecha_servicio=fecha, estado="confirmado")
 
-    pedidos = Pedido.objects.filter(
-        fecha_servicio=fecha,
-        estado="confirmado"
-    ).select_related("usuario").prefetch_related(
-        "detalles__producto"
-    ).order_by("fecha_hora_creacion")
-
-    if estado:
-        pedidos = pedidos.filter(estado_preparacion=estado)
-
-    return render(request, "Cocinaapp/pedidos.html", {
+    datos = {
         "pedidos": pedidos,
         "fecha": fecha,
-        "estado": estado
-    })
+        "estado": estado,
+        "total_confirmados": pedidos_del_dia.count(),
+        "total_pendientes": pedidos_del_dia.filter(estado_preparacion="pendiente").count(),
+        "total_en_preparacion": pedidos_del_dia.filter(estado_preparacion="en_preparacion").count(),
+        "total_preparados": pedidos_del_dia.filter(estado_preparacion="preparado").count(),
+    }
 
-
-##QUE HACE CONSOLIDADO COCINA:
-
-#Seleccionar una fecha para consultar.
-#Obtener los productos consolidados desde MySQL.
-#Excluir pedidos cancelados, gracias al servicio que ya construimos.
-#Restringir el acceso al grupo Cocina.
-#Mostrar los datos a través de una plantilla HTML.
+    return render(request, "Cocinaapp/pedidos.html", datos)
 
 
 @rol_requerido("Cocina")
 def consolidado_cocina(request):
-    fecha = request.GET.get("fecha", "")
-
-    try:
-        fecha = timezone.datetime.strptime(fecha, "%Y-%m-%d").date()
-    except (ValueError, TypeError):
-        fecha = timezone.localdate()
-
+    fecha = obtener_fecha(request, "La fecha no es válida. Se mostrará el consolidado de hoy.")
     productos = obtener_consolidado(fecha)
+    total_porciones = sum(producto["total"] for producto in productos)
 
     return render(request, "Cocinaapp/consolidado.html", {
         "productos": productos,
-        "fecha": fecha
+        "fecha": fecha,
+        "total_porciones": total_porciones,
     })
+
 
 @rol_requerido("Cocina")
 def actualizar_pedido(request, pedido_id):
     if request.method != "POST":
         return redirect("lista_pedidos")
 
-    nuevo_estado = request.POST.get("estado")
+    estado = request.POST.get("estado", "").strip()
     justificacion = request.POST.get("justificacion", "")
+    fecha = request.POST.get("fecha_retorno", "").strip()
 
     try:
-        cambiar_estado_pedido(
-            pedido_id=pedido_id,
-            nuevo_estado=nuevo_estado,
-            usuario=request.user,
-            justificacion=justificacion
-        )
-
+        cambiar_estado_pedido(pedido_id, estado, request.user, justificacion)
         messages.success(request, "El estado del pedido se actualizó correctamente.")
-
     except (ValueError, PermissionDenied) as error:
         messages.error(request, str(error))
-
     except Pedido.DoesNotExist:
-        messages.error(request, "El pedido solicitado no existe.")
+        messages.error(request, "El pedido no existe.")
+    except DatabaseError:
+        messages.error(request, "No se pudo guardar el cambio en la base de datos.")
+
+    if fecha:
+        try:
+            date.fromisoformat(fecha)
+            return redirect(f"/cocina/?fecha={fecha}")
+        except ValueError:
+            pass
 
     return redirect("lista_pedidos")
+
+
+@rol_requerido("Cocina")
+def historial_pedido(request, pedido_id):
+    try:
+        pedido = Pedido.objects.select_related("usuario").prefetch_related(
+            "detalles__producto"
+        ).get(id=pedido_id)
+    except Pedido.DoesNotExist:
+        messages.error(request, "El pedido no existe.")
+        return redirect("lista_pedidos")
+
+    cambios = EstadoPreparacion.objects.filter(
+        pedido=pedido
+    ).select_related("usuario").order_by("-fecha_hora", "-id")
+
+    return render(request, "Cocinaapp/historial_pedido.html", {
+        "pedido": pedido,
+        "cambios": cambios,
+    })
+
+
+@rol_requerido("Cocina")
+def historial_operaciones(request):
+    fecha_texto = request.GET.get("fecha", "").strip()
+    fecha = None
+
+    if fecha_texto:
+        try:
+            fecha = date.fromisoformat(fecha_texto)
+        except ValueError:
+            messages.warning(request, "La fecha no es válida.")
+
+    cambios = EstadoPreparacion.objects.select_related(
+        "pedido", "pedido__usuario", "usuario"
+    ).order_by("-fecha_hora", "-id")
+
+    if fecha:
+        cambios = cambios.filter(pedido__fecha_servicio=fecha)
+
+    registros = Historial.objects.select_related("usuario").order_by(
+        "-fecha_hora", "-id"
+    )[:50]
+
+    return render(request, "Cocinaapp/historial.html", {
+        "cambios": cambios[:50],
+        "registros_generales": registros,
+        "fecha": fecha,
+    })
+
 
 class LoginRegistrado(LoginView):
     template_name = "Cocinaapp/login.html"
 
     def form_valid(self, form):
-
         respuesta = super().form_valid(form)
         Historial.objects.create(
-            usuario = self.request.user,
-            entidad = 'Sesion',
-            accion = 'Inicio de sesion'
+            usuario=self.request.user,
+            entidad="Sesion",
+            accion="Inicio de sesion"
         )
-
-        return respuesta 
-
+        return respuesta

@@ -1,0 +1,166 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickLunch | Historial del Pedido #{{ pedido.id }}</title>
+    <link rel="stylesheet" href="{% static 'Cocinaapp/cocina.css' %}">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo">Quick<span>Lunch</span></div>
+        <p class="sidebar-description">Panel de operaciones</p>
+
+        <h3>Gestión de cocina</h3>
+
+        <a href="{% url 'lista_pedidos' %}?fecha={{ pedido.fecha_servicio|date:'Y-m-d' }}">Pedidos</a>
+        <a href="{% url 'consolidado_cocina' %}?fecha={{ pedido.fecha_servicio|date:'Y-m-d' }}">Consolidado</a>
+        <a href="{% url 'historial_operaciones' %}?fecha={{ pedido.fecha_servicio|date:'Y-m-d' }}" class="active">Historial</a>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Historial del Pedido #{{ pedido.id }}</h1>
+                <p>Trazabilidad completa de estados de preparación, responsables y justificaciones.</p>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="user-badge">
+                    Cocina | {{ request.user.username }}
+                </div>
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+                </form>
+            </div>
+        </header>
+
+        <section class="table-panel">
+            <div class="table-header">
+                <h2>Resumen del pedido</h2>
+                <div>
+                    {% if pedido.estado == "cancelado" %}
+                        <span class="status status-retroceso">Pedido Cancelado</span>
+                    {% elif pedido.estado_preparacion == "pendiente" %}
+                        <span class="status status-pendiente">Pendiente</span>
+                    {% elif pedido.estado_preparacion == "en_preparacion" %}
+                        <span class="status status-preparacion">En preparación</span>
+                    {% elif pedido.estado_preparacion == "preparado" %}
+                        <span class="status status-preparado">Preparado</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <span class="label">Trabajador asociado</span>
+                    <strong>{{ pedido.usuario.get_full_name|default:pedido.usuario.username }} ({{ pedido.usuario.username }})</strong>
+                </div>
+                <div class="detail-item">
+                    <span class="label">Fecha de servicio</span>
+                    <strong>{{ pedido.fecha_servicio|date:"d/m/Y" }}</strong>
+                </div>
+                <div class="detail-item">
+                    <span class="label">Estado administrativo</span>
+                    <strong>{{ pedido.get_estado_display }}</strong>
+                </div>
+                <div class="detail-item">
+                    <span class="label">Productos solicitados</span>
+                    <div>
+                        {% for detalle in pedido.detalles.all %}
+                            {{ detalle.producto.nombre }} × <strong>{{ detalle.cantidad }}</strong>{% if not forloop.last %}, {% endif %}
+                        {% empty %}
+                            Sin productos registrados
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="table-panel">
+            <div class="table-header">
+                <h2>Transiciones registradas ({{ cambios|length }})</h2>
+                <span class="table-subtitle">Registros inmutables ordenados del más reciente al más antiguo.</span>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Estado anterior</th>
+                            <th>Estado nuevo</th>
+                            <th>Movimiento</th>
+                            <th>Usuario responsable</th>
+                            <th>Justificación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cambio in cambios %}
+                        <tr>
+                            <td>{{ cambio.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+                            <td>
+                                {% if cambio.estado_anterior == "pendiente" %}
+                                    <span class="status status-pendiente">Pendiente</span>
+                                {% elif cambio.estado_anterior == "en_preparacion" %}
+                                    <span class="status status-preparacion">En preparación</span>
+                                {% else %}
+                                    <span class="status status-preparado">Preparado</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if cambio.estado_nuevo == "pendiente" %}
+                                    <span class="status status-pendiente">Pendiente</span>
+                                {% elif cambio.estado_nuevo == "en_preparacion" %}
+                                    <span class="status status-preparacion">En preparación</span>
+                                {% else %}
+                                    <span class="status status-preparado">Preparado</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if cambio.justificacion %}
+                                    <span class="status status-retroceso">Retroceso</span>
+                                {% else %}
+                                    <span class="status status-preparado">Avance</span>
+                                {% endif %}
+                            </td>
+                            <td><strong>{{ cambio.usuario.username }}</strong></td>
+                            <td>
+                                {% if cambio.justificacion %}
+                                    {{ cambio.justificacion }}
+                                {% else %}
+                                    <span class="description">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="empty-state">
+                                    Este pedido aún no registra cambios en su estado de preparación.
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="action-row">
+            <a href="{% url 'lista_pedidos' %}?fecha={{ pedido.fecha_servicio|date:'Y-m-d' }}" class="btn btn-primary">
+                Volver a pedidos
+            </a>
+            <a href="{% url 'historial_operaciones' %}?fecha={{ pedido.fecha_servicio|date:'Y-m-d' }}" class="btn btn-secondary">
+                Ver bitácora general
+            </a>
+        </div>
+
+    </main>
+
+</body>
+</html>

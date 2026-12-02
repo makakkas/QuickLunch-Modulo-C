@@ -1,0 +1,42 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickLunch | 403 Acceso Denegado</title>
+    <link rel="stylesheet" href="{% static 'Cocinaapp/cocina.css' %}">
+</head>
+<body>
+
+    <div class="auth-wrapper">
+        <div class="auth-card auth-card-wide">
+
+            <div class="auth-header">
+                <h2>Quick<span>Lunch</span></h2>
+                <small>Control de Acceso – HTTP 403</small>
+            </div>
+
+            <div class="auth-body">
+                <div class="alert-message error">
+                    <strong>Acceso denegado (Error 403):</strong> No tienes permisos para acceder al Módulo C – Cocina.
+                </div>
+
+                <h1>Rol requerido: {{ rol_requerido|default:"Cocina" }}</h1>
+                <p class="subtitle">
+                    Has iniciado sesión como <strong>{{ request.user.username }}</strong>, pero tu cuenta no pertenece al grupo autorizado <strong>{{ rol_requerido|default:"Cocina" }}</strong>.
+                </p>
+
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary w-100">
+                        Cerrar sesión y cambiar de usuario
+                    </button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>

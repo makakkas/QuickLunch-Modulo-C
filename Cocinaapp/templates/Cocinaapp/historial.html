@@ -1,0 +1,167 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickLunch | Historial y Auditoría</title>
+    <link rel="stylesheet" href="{% static 'Cocinaapp/cocina.css' %}">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo">Quick<span>Lunch</span></div>
+        <p class="sidebar-description">Panel de operaciones</p>
+
+        <h3>Gestión de cocina</h3>
+
+        <a href="{% url 'lista_pedidos' %}{% if fecha %}?fecha={{ fecha|date:'Y-m-d' }}{% endif %}">Pedidos</a>
+        <a href="{% url 'consolidado_cocina' %}{% if fecha %}?fecha={{ fecha|date:'Y-m-d' }}{% endif %}">Consolidado</a>
+        <a href="{% url 'historial_operaciones' %}{% if fecha %}?fecha={{ fecha|date:'Y-m-d' }}{% endif %}" class="active">Historial</a>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Historial y Bitácora de Operaciones</h1>
+                <p>Consulta la trazabilidad de cambios de preparación y eventos de acceso al módulo.</p>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="user-badge">
+                    Cocina | {{ request.user.username }}
+                </div>
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+                </form>
+            </div>
+        </header>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert-message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <section class="filter-panel">
+            <form method="GET" class="filters">
+                <div class="filter-group">
+                    <label for="fecha">Filtrar cambios por fecha de servicio</label>
+                    <input type="date" name="fecha" id="fecha" value="{% if fecha %}{{ fecha|date:'Y-m-d' }}{% endif %}">
+                </div>
+
+                <button type="submit" class="btn btn-primary">Filtrar por fecha</button>
+                <a href="{% url 'historial_operaciones' %}" class="btn btn-secondary">Ver todas las fechas</a>
+            </form>
+        </section>
+
+        <section class="table-panel">
+            <div class="table-header">
+                <h2>Historial de estados de preparación</h2>
+                <span class="table-subtitle">
+                    {% if fecha %}
+                        Mostrando transiciones de pedidos con fecha de servicio {{ fecha|date:"d/m/Y" }}
+                    {% else %}
+                        Últimas transiciones registradas en el módulo
+                    {% endif %}
+                </span>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Pedido</th>
+                            <th>Trabajador</th>
+                            <th>Transición</th>
+                            <th>Responsable Cocina</th>
+                            <th>Justificación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cambio in cambios %}
+                        <tr>
+                            <td>{{ cambio.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+                            <td>
+                                <a href="{% url 'historial_pedido' cambio.pedido.id %}" class="order-id">
+                                    #{{ cambio.pedido.id }}
+                                </a>
+                                <span class="worker-sub">{{ cambio.pedido.fecha_servicio|date:"d/m/Y" }}</span>
+                            </td>
+                            <td>{{ cambio.pedido.usuario.username }}</td>
+                            <td>
+                                {{ cambio.get_estado_anterior_display }} → <strong>{{ cambio.get_estado_nuevo_display }}</strong>
+                                {% if cambio.justificacion %}
+                                    <span class="status status-retroceso">Retroceso</span>
+                                {% endif %}
+                            </td>
+                            <td><strong>{{ cambio.usuario.username }}</strong></td>
+                            <td>
+                                {% if cambio.justificacion %}
+                                    {{ cambio.justificacion }}
+                                {% else %}
+                                    <span class="description">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="empty-state">
+                                    No existen cambios de estado registrados para el criterio seleccionado.
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="table-panel">
+            <div class="table-header">
+                <h2>Bitácora general del sistema (sesiones y operaciones)</h2>
+                <span class="table-subtitle">Registro auditable sin almacenamiento de credenciales ni datos sensibles.</span>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Usuario</th>
+                            <th>Entidad</th>
+                            <th>Acción registrada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in registros_generales %}
+                        <tr>
+                            <td>{{ item.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+                            <td><strong>{{ item.usuario.username|default:"Sistema" }}</strong></td>
+                            <td>{{ item.entidad }}</td>
+                            <td>{{ item.accion }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty-state">
+                                    No existen eventos registrados en la bitácora general.
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+</body>
+</html>

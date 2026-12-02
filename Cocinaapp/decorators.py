@@ -1,23 +1,18 @@
-from django.http import HttpResponseForbidden
-from django.shortcuts import redirect
+from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 
-## EXPLICACION DE QUE HICE ACA !!
-##login_required: exige que el usuario haya iniciado sesión.
-##groups.filter(name=rol).exists(): verifica si pertenece al grupo requerido.
-##HttpResponseForbidden: responde con HTTP 403 si no tiene el rol.
-##rol_requerido("Cocina"): después podremos proteger cada vista de Cocina con una sola línea.
-
-####################################################
 
 def rol_requerido(rol):
-    def decorador(view_func):
+    def decorador(vista):
         @login_required
-        def wrapper(request, *args, **kwargs):
-            if request.user.groups.filter(name=rol).exists():
-                return view_func(request, *args, **kwargs)
+        def revisar_usuario(request, *args, **kwargs):
+            tiene_permiso = request.user.groups.filter(name=rol).exists()
 
-            return HttpResponseForbidden("Acceso denegado")
+            if not tiene_permiso:
+                return render(request,"Cocinaapp/403.html",{"rol_requerido": rol},status=403)
 
-        return wrapper
+            return vista(request, *args, **kwargs)
+
+        return revisar_usuario
+
     return decorador
