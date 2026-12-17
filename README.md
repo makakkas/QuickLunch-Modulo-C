@@ -2,7 +2,7 @@
 
 Proyecto de Ingeniería de Software de INACAP.
 
-**Equipo C:** Francine Flores, Diego Carmona y Javier Briceño.  
+**Equipo C:** Francine Flores y Javier Briceño.  
 **Tecnologías:** Python, Django, MariaDB/MySQL, HTML y CSS.
 
 ## ¿Qué hace este módulo?
