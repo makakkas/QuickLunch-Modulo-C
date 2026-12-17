@@ -1,8 +1,9 @@
 # QuickLunch – Módulo C: Cocina y Producción
 
 Proyecto de desarrollo de software | **INACAP**  
-**Versión:** EV4  
+**Evaluación Numero:** EV4  
 **Tecnologías:** Python · Django · MySQL · HTML · CSS
+**Integrantes:** Francine Flores & Javier Briceño
 
 ---
 
