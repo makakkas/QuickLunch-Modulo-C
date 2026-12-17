@@ -3,6 +3,7 @@
 Proyecto de desarrollo de software | **INACAP**  
 **Evaluación Numero:** 4  
 **Tecnologías:** Python · Django · MySQL · HTML · CSS
+
 **Integrantes:** Francine Flores & Javier Briceño
 
 ---
