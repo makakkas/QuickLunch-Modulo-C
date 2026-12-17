@@ -1,5 +1,4 @@
 # QuickLunch – Módulo C: Cocina y Producción
-# Ingeniería de Software.
 
 Proyecto de desarrollo de software | **INACAP**  
 **Evaluación Numero:** 4  
@@ -252,3 +251,6 @@ QuickLunch-Modulo-C/
 | `models.py` | Define los modelos y relaciones de la base de datos. |
 | `views.py` | Gestiona las solicitudes HTTP y renderiza las plantillas. |
 | `services.py` | Contiene las operaciones principales y reglas de negocio. |
+
+
+# Ingeniería de Software - Prof. Peter Jhostin Valdivia Calderón
