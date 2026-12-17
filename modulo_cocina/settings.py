@@ -1,14 +1,35 @@
+"""Configuración principal de QuickLunch."""
+
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+
+# El archivo .env queda en la carpeta principal del proyecto.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "clave-local-solo-para-desarrollo")
-DEBUG = os.getenv("DEBUG", "True") == "True"
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+
+DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+
+# La clave de ejemplo sirve para trabajar en el equipo local, no para publicar.
+if not SECRET_KEY or SECRET_KEY.startswith("pon_aqui_"):
+    if DEBUG:
+        SECRET_KEY = "clave-local-solo-para-desarrollo"
+    else:
+        raise ImproperlyConfigured(
+            "Define una SECRET_KEY propia en .env antes de usar DEBUG=False."
+        )
+
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if host.strip()
+]
+
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,6 +70,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "modulo_cocina.wsgi.application"
 
+
+# La conexión se configura en .env para no dejar contraseñas dentro del código.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -61,8 +84,13 @@ DATABASES = {
     }
 }
 
+
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": (
+            "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
+        )
+    },
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
@@ -73,7 +101,7 @@ TIME_ZONE = "America/Santiago"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
