@@ -64,8 +64,10 @@ QuickLunch-Modulo-C/
 │   ├── asgi.py
 │   └── wsgi.py
 │
+├── evidencias/          # salidas reales de pruebas y consultas de la entrega EV4
 ├── .env.example
 ├── .gitignore
+├── pyproject.toml       # convención de formato (líneas de hasta 99 caracteres)
 ├── base.sql
 ├── manage.py
 ├── README.md
@@ -241,6 +243,14 @@ Estas cuentas permiten probar los permisos y las pantallas del módulo. No utili
 
 En el proyecto se usan nombres `snake_case` para variables y funciones, `PascalCase` para clases y mayúsculas para constantes. Las funciones principales tienen anotaciones de tipos y docstrings que explican qué hacen, qué datos reciben y qué resultado entregan. Los comentarios se dejan para aclarar reglas o decisiones que no son evidentes al leer el código.
 
+El equipo acordó líneas de hasta **99 caracteres**, el máximo que permite PEP 8 cuando un equipo lo define. Así, las instrucciones que caben se escriben en una sola línea en vez de dividirse en varias. La regla está en `pyproject.toml` y se puede revisar o aplicar con Ruff:
+
+```bash
+python -m pip install ruff
+ruff format .                 # aplica el formato
+ruff check --select E501 .    # comprueba que ninguna línea supere 99 caracteres
+```
+
 ## Reglas del módulo
 
 1. **Pedidos confirmados:** aparecen en la lista de cocina y se consideran en el consolidado.
@@ -313,10 +323,10 @@ También se utiliza `select_for_update()` para bloquear el pedido mientras se re
 Con las dependencias instaladas y la base de datos configurada, ejecuta todas las pruebas del módulo con:
 
 ```bash
-python manage.py test Cocinaapp
+python manage.py test Cocinaapp --verbosity=2
 ```
 
-Las pruebas revisan, entre otros casos:
+La suite tiene 20 pruebas: 3 unitarias de `validar_transicion` (sin base de datos), 16 pruebas de la aplicación y 1 prueba de concurrencia. Revisan, entre otros casos:
 
 - Tres trabajadores con dos porciones confirmadas cada uno y un pedido cancelado de cinco porciones. El consolidado debe mostrar seis porciones.
 - Una fecha sin pedidos.
@@ -325,6 +335,7 @@ Las pruebas revisan, entre otros casos:
 - El bloqueo de pedidos cancelados.
 - La reversión de la transacción si falla el registro del historial.
 - El acceso de usuarios de Cocina y el rechazo de usuarios Trabajador.
+- Credenciales inválidas, cierre de sesión, contraseñas guardadas con hash y filtros manipulados.
 - La protección de los registros del historial.
 - La carga de productos y pedidos de demostración sin duplicarlos.
 - La opción `--reiniciar`, que reemplaza los pedidos de las cuentas de demostración.

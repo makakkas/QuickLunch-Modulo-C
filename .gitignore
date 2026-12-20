@@ -1,0 +1,16 @@
+# Configuración local con credenciales
+.env
+
+# Entorno virtual
+.venv/
+venv/
+
+# Archivos generados por Python
+__pycache__/
+*.py[cod]
+
+# Bases de datos locales
+*.sqlite3
+
+# Caché de Ruff
+.ruff_cache/

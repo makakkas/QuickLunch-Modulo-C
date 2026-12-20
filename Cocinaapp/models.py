@@ -19,9 +19,7 @@ class Producto(models.Model):
 
     nombre = models.CharField(max_length=100)
     precio = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        validators=[MinValueValidator(0)],
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
     )
     activo = models.BooleanField(default=True)
 
@@ -53,10 +51,7 @@ class Pedido(models.Model):
         estado_preparacion: Etapa en la que se encuentra la preparación.
     """
 
-    ESTADOS_PEDIDO = [
-        ("confirmado", "Confirmado"),
-        ("cancelado", "Cancelado"),
-    ]
+    ESTADOS_PEDIDO = [("confirmado", "Confirmado"), ("cancelado", "Cancelado")]
 
     ESTADOS_PREPARACION = [
         ("pendiente", "Pendiente"),
@@ -67,15 +62,9 @@ class Pedido(models.Model):
     usuario = models.ForeignKey(User, on_delete=models.PROTECT)
     fecha_servicio = models.DateField()
     fecha_hora_creacion = models.DateTimeField(auto_now_add=True)
-    estado = models.CharField(
-        max_length=20,
-        choices=ESTADOS_PEDIDO,
-        default="confirmado",
-    )
+    estado = models.CharField(max_length=20, choices=ESTADOS_PEDIDO, default="confirmado")
     estado_preparacion = models.CharField(
-        max_length=20,
-        choices=ESTADOS_PREPARACION,
-        default="pendiente",
+        max_length=20, choices=ESTADOS_PREPARACION, default="pendiente"
     )
 
     def __str__(self) -> str:
@@ -92,27 +81,16 @@ class DetallePedido(models.Model):
         cantidad: Número de porciones solicitadas.
     """
 
-    pedido = models.ForeignKey(
-        Pedido,
-        on_delete=models.PROTECT,
-        related_name="detalles",
-    )
-    producto = models.ForeignKey(
-        Producto,
-        on_delete=models.PROTECT,
-        related_name="detalles",
-    )
-    cantidad = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)],
-    )
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="detalles")
+    producto = models.ForeignKey(Producto, on_delete=models.PROTECT, related_name="detalles")
+    cantidad = models.PositiveIntegerField(validators=[MinValueValidator(1)])
 
     class Meta:
         """Evita agregar dos veces el mismo producto a un pedido."""
 
         constraints = [
             models.UniqueConstraint(
-                fields=["pedido", "producto"],
-                name="producto_unico_por_pedido",
+                fields=["pedido", "producto"], name="producto_unico_por_pedido"
             )
         ]
 
@@ -133,19 +111,9 @@ class EstadoPreparacion(models.Model):
         justificacion: Motivo escrito cuando se retrocede una etapa.
     """
 
-    pedido = models.ForeignKey(
-        Pedido,
-        on_delete=models.PROTECT,
-        related_name="historial_estados",
-    )
-    estado_anterior = models.CharField(
-        max_length=20,
-        choices=Pedido.ESTADOS_PREPARACION,
-    )
-    estado_nuevo = models.CharField(
-        max_length=20,
-        choices=Pedido.ESTADOS_PREPARACION,
-    )
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="historial_estados")
+    estado_anterior = models.CharField(max_length=20, choices=Pedido.ESTADOS_PREPARACION)
+    estado_nuevo = models.CharField(max_length=20, choices=Pedido.ESTADOS_PREPARACION)
     usuario = models.ForeignKey(User, on_delete=models.PROTECT)
     fecha_hora = models.DateTimeField(auto_now_add=True)
     justificacion = models.TextField(blank=True)
@@ -171,10 +139,7 @@ class EstadoPreparacion(models.Model):
 
     def __str__(self) -> str:
         """Resume el cambio de estado que quedó guardado."""
-        return (
-            f"Pedido {self.pedido_id}: "
-            f"{self.estado_anterior} -> {self.estado_nuevo}"
-        )
+        return f"Pedido {self.pedido_id}: {self.estado_anterior} -> {self.estado_nuevo}"
 
 
 class Historial(models.Model):
@@ -187,12 +152,7 @@ class Historial(models.Model):
         fecha_hora: Momento en que se creó el registro.
     """
 
-    usuario = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-    )
+    usuario = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True)
     entidad = models.CharField(max_length=100)
     accion = models.CharField(max_length=100)
     fecha_hora = models.DateTimeField(auto_now_add=True)

@@ -48,9 +48,7 @@ class RegistroSoloLecturaAdmin(admin.ModelAdmin):
         """
         return False
 
-    def has_change_permission(
-        self, request: HttpRequest, obj: Any = None
-    ) -> bool:
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         """Deja los registros existentes en modo de consulta.
 
         Args:
@@ -62,9 +60,7 @@ class RegistroSoloLecturaAdmin(admin.ModelAdmin):
         """
         return False
 
-    def has_delete_permission(
-        self, request: HttpRequest, obj: Any = None
-    ) -> bool:
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         """Evita borrar información que forma parte del historial.
 
         Args:

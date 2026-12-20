@@ -1,0 +1,17 @@
+$ python manage.py cargar_datos_demo
+Los datos de demostración se cargaron correctamente.
+Productos revisados: 45
+Pedidos creados: 15, repartidos en cuatro fechas.
+Cocina: cocina_demo1 o cocina_demo2 (clave: DemoCocina2026!)
+Trabajadores: trabajador_demo1, trabajador_demo2 o trabajador_demo3 (clave: DemoTrabajador2026!)
+
+$ python manage.py cargar_datos_demo   (segunda vez)
+Ya existen pedidos de demostración. No se agregaron otros. Usa --reiniciar solo si quieres reemplazar esos datos.
+
+$ python manage.py cargar_datos_demo --reiniciar
+Pedidos de demostración anteriores eliminados: 15
+Los datos de demostración se cargaron correctamente.
+Productos revisados: 45
+Pedidos creados: 15, repartidos en cuatro fechas.
+Cocina: cocina_demo1 o cocina_demo2 (clave: DemoCocina2026!)
+Trabajadores: trabajador_demo1, trabajador_demo2 o trabajador_demo3 (clave: DemoTrabajador2026!)

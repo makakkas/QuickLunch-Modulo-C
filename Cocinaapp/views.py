@@ -14,11 +14,7 @@ from django.utils import timezone
 
 from .decorators import rol_requerido
 from .models import EstadoPreparacion, Historial, Pedido
-from .services import (
-    cambiar_estado_pedido,
-    obtener_consolidado,
-    obtener_pedidos_confirmados,
-)
+from .services import cambiar_estado_pedido, obtener_consolidado, obtener_pedidos_confirmados
 
 
 ESTADOS_VALIDOS = ("pendiente", "en_preparacion", "preparado")
@@ -56,35 +52,25 @@ def lista_pedidos(request: HttpRequest) -> HttpResponse:
     Returns:
         Página con la lista de pedidos y sus totales.
     """
-    fecha = obtener_fecha(
-        request,
-        "La fecha no es válida. Se mostrarán los pedidos de hoy.",
-    )
+    fecha = obtener_fecha(request, "La fecha no es válida. Se mostrarán los pedidos de hoy.")
     estado = request.GET.get("estado", "").strip()
 
     if estado not in ESTADOS_VALIDOS:
         estado = ""
 
     pedidos = obtener_pedidos_confirmados(fecha, estado)
-    pedidos_del_dia = Pedido.objects.filter(
-        fecha_servicio=fecha,
-        estado="confirmado",
-    )
+    pedidos_del_dia = Pedido.objects.filter(fecha_servicio=fecha, estado="confirmado")
 
     datos = {
         "pedidos": pedidos,
         "fecha": fecha,
         "estado": estado,
         "total_confirmados": pedidos_del_dia.count(),
-        "total_pendientes": pedidos_del_dia.filter(
-            estado_preparacion="pendiente"
-        ).count(),
+        "total_pendientes": pedidos_del_dia.filter(estado_preparacion="pendiente").count(),
         "total_en_preparacion": pedidos_del_dia.filter(
             estado_preparacion="en_preparacion"
         ).count(),
-        "total_preparados": pedidos_del_dia.filter(
-            estado_preparacion="preparado"
-        ).count(),
+        "total_preparados": pedidos_del_dia.filter(estado_preparacion="preparado").count(),
     }
 
     return render(request, "Cocinaapp/pedidos.html", datos)
@@ -100,18 +86,11 @@ def consolidado_cocina(request: HttpRequest) -> HttpResponse:
     Returns:
         Página con el consolidado de productos y porciones.
     """
-    fecha = obtener_fecha(
-        request,
-        "La fecha no es válida. Se mostrará el consolidado de hoy.",
-    )
+    fecha = obtener_fecha(request, "La fecha no es válida. Se mostrará el consolidado de hoy.")
     productos = obtener_consolidado(fecha)
     total_porciones = sum(producto["total"] for producto in productos)
 
-    datos = {
-        "productos": productos,
-        "fecha": fecha,
-        "total_porciones": total_porciones,
-    }
+    datos = {"productos": productos, "fecha": fecha, "total_porciones": total_porciones}
     return render(request, "Cocinaapp/consolidado.html", datos)
 
 
@@ -167,8 +146,7 @@ def historial_pedido(request: HttpRequest, pedido_id: int) -> HttpResponse:
     """
     try:
         pedido = (
-            Pedido.objects
-            .select_related("usuario")
+            Pedido.objects.select_related("usuario")
             .prefetch_related("detalles__producto")
             .get(pk=pedido_id)
         )
@@ -177,8 +155,7 @@ def historial_pedido(request: HttpRequest, pedido_id: int) -> HttpResponse:
         return redirect("lista_pedidos")
 
     cambios = (
-        EstadoPreparacion.objects
-        .filter(pedido=pedido)
+        EstadoPreparacion.objects.filter(pedido=pedido)
         .select_related("usuario")
         .order_by("-fecha_hora", "-id")
     )
@@ -206,26 +183,16 @@ def historial_operaciones(request: HttpRequest) -> HttpResponse:
         except ValueError:
             messages.warning(request, "La fecha no es válida.")
 
-    cambios = (
-        EstadoPreparacion.objects
-        .select_related("pedido", "pedido__usuario", "usuario")
-        .order_by("-fecha_hora", "-id")
-    )
+    cambios = EstadoPreparacion.objects.select_related(
+        "pedido", "pedido__usuario", "usuario"
+    ).order_by("-fecha_hora", "-id")
 
     if fecha is not None:
         cambios = cambios.filter(pedido__fecha_servicio=fecha)
 
-    registros = (
-        Historial.objects
-        .select_related("usuario")
-        .order_by("-fecha_hora", "-id")[:50]
-    )
+    registros = Historial.objects.select_related("usuario").order_by("-fecha_hora", "-id")[:50]
 
-    datos = {
-        "cambios": cambios[:50],
-        "registros_generales": registros,
-        "fecha": fecha,
-    }
+    datos = {"cambios": cambios[:50], "registros_generales": registros, "fecha": fecha}
     return render(request, "Cocinaapp/historial.html", datos)
 
 
@@ -246,9 +213,7 @@ class LoginRegistrado(LoginView):
         respuesta = super().form_valid(form)
 
         Historial.objects.create(
-            usuario=self.request.user,
-            entidad="Sesion",
-            accion="Inicio de sesión",
+            usuario=self.request.user, entidad="Sesion", accion="Inicio de sesión"
         )
 
         return respuesta

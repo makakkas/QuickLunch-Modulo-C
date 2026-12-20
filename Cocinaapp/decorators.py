@@ -20,6 +20,7 @@ def rol_requerido(rol: str) -> Callable:
     Returns:
         Un decorador para aplicar sobre una vista de Django.
     """
+
     def decorador(vista: Callable) -> Callable:
         """Agrega la comprobación de grupo a la vista recibida.
 
@@ -29,13 +30,10 @@ def rol_requerido(rol: str) -> Callable:
         Returns:
             La misma vista con la comprobación de acceso incorporada.
         """
+
         @login_required
         @wraps(vista)
-        def revisar_usuario(
-            request: HttpRequest,
-            *args: Any,
-            **kwargs: Any,
-        ) -> HttpResponse:
+        def revisar_usuario(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
             """Revisa el grupo antes de ejecutar la vista.
 
             Args:
@@ -49,12 +47,7 @@ def rol_requerido(rol: str) -> Callable:
             tiene_permiso = request.user.groups.filter(name=rol).exists()
 
             if not tiene_permiso:
-                return render(
-                    request,
-                    "Cocinaapp/403.html",
-                    {"rol_requerido": rol},
-                    status=403,
-                )
+                return render(request, "Cocinaapp/403.html", {"rol_requerido": rol}, status=403)
 
             return vista(request, *args, **kwargs)
 

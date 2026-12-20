@@ -1,0 +1,96 @@
+Found 14 test(s).
+Creating test database for alias 'default' ('test_cocina_bd')...
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: Cocinaapp, admin, auth, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying Cocinaapp.0001_initial... OK
+  Applying Cocinaapp.0002_alter_detallepedido_cantidad_alter_producto_precio_and_more... OK
+  Applying Cocinaapp.0003_alter_estadopreparacion_estado_anterior_and_more... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+test_acceso_segun_el_grupo_del_usuario (Cocinaapp.tests.CocinaModuloCTests.test_acceso_segun_el_grupo_del_usuario)
+Cocina puede entrar, Trabajador recibe 403 y un visitante va al login. ... ok
+test_cambio_de_estado_guarda_el_pedido_y_el_historial (Cocinaapp.tests.CocinaModuloCTests.test_cambio_de_estado_guarda_el_pedido_y_el_historial)
+Un pedido puede avanzar de pendiente a preparado en dos pasos. ... ok
+test_carga_demo_agrega_catalogo_y_no_duplica_pedidos (Cocinaapp.tests.CocinaModuloCTests.test_carga_demo_agrega_catalogo_y_no_duplica_pedidos)
+La carga agrega 45 productos y 15 pedidos, y se puede repetir. ... Los datos de demostración se cargaron correctamente.
+Productos revisados: 45
+Pedidos creados: 15, repartidos en cuatro fechas.
+Cocina: cocina_demo1 o cocina_demo2 (clave: DemoCocina2026!)
+Trabajadores: trabajador_demo1, trabajador_demo2 o trabajador_demo3 (clave: DemoTrabajador2026!)
+Ya existen pedidos de demostración. No se agregaron otros. Usa --reiniciar solo si quieres reemplazar esos datos.
+ok
+test_carga_demo_puede_reiniciar_solo_los_pedidos_de_prueba (Cocinaapp.tests.CocinaModuloCTests.test_carga_demo_puede_reiniciar_solo_los_pedidos_de_prueba)
+La opción --reiniciar reemplaza los pedidos demo y deja los demás. ... Los datos de demostración se cargaron correctamente.
+Productos revisados: 45
+Pedidos creados: 15, repartidos en cuatro fechas.
+Cocina: cocina_demo1 o cocina_demo2 (clave: DemoCocina2026!)
+Trabajadores: trabajador_demo1, trabajador_demo2 o trabajador_demo3 (clave: DemoTrabajador2026!)
+ERROR
+test_carga_demo_se_detiene_si_ya_hay_pedidos_activos_repetidos (Cocinaapp.tests.CocinaModuloCTests.test_carga_demo_se_detiene_si_ya_hay_pedidos_activos_repetidos)
+La carga no continúa cuando detecta dos pedidos activos de una persona. ... ok
+test_consolidado_suma_confirmados_y_no_cuenta_cancelados (Cocinaapp.tests.CocinaModuloCTests.test_consolidado_suma_confirmados_y_no_cuenta_cancelados)
+Tres pedidos de dos porciones y uno cancelado de cinco suman seis. ... ok
+test_fecha_sin_pedidos_y_filtro_por_estado (Cocinaapp.tests.CocinaModuloCTests.test_fecha_sin_pedidos_y_filtro_por_estado)
+La pantalla acepta fechas vacías y filtra por estado de preparación. ... ok
+test_historial_y_restricciones_de_los_registros (Cocinaapp.tests.CocinaModuloCTests.test_historial_y_restricciones_de_los_registros)
+El sistema registra el login y protege datos usados por los pedidos. ... ok
+test_no_se_puede_saltar_una_etapa (Cocinaapp.tests.CocinaModuloCTests.test_no_se_puede_saltar_una_etapa)
+No se permite pasar directamente de pendiente a preparado. ... ok
+test_no_se_repite_un_cambio_que_ya_se_realizo (Cocinaapp.tests.CocinaModuloCTests.test_no_se_repite_un_cambio_que_ya_se_realizo)
+La segunda solicitud igual se rechaza porque el pedido ya avanzó. ... ok
+test_para_retroceder_se_necesita_una_justificacion (Cocinaapp.tests.CocinaModuloCTests.test_para_retroceder_se_necesita_una_justificacion)
+El retroceso se guarda solo cuando el usuario explica el motivo. ... ok
+test_pedidos_cancelados_no_se_muestran_ni_se_pueden_modificar (Cocinaapp.tests.CocinaModuloCTests.test_pedidos_cancelados_no_se_muestran_ni_se_pueden_modificar)
+Los pedidos cancelados quedan fuera de cocina y del cambio de estado. ... ok
+test_un_fallo_al_guardar_historial_revierte_el_cambio (Cocinaapp.tests.CocinaModuloCTests.test_un_fallo_al_guardar_historial_revierte_el_cambio)
+El estado y el historial de preparación se revierten si falla el registro. ... ok
+test_dos_usuarios_no_aplican_el_mismo_cambio_a_la_vez (Cocinaapp.tests.CocinaConcurrenciaTests.test_dos_usuarios_no_aplican_el_mismo_cambio_a_la_vez)
+Solo una solicitud puede pasar el pedido a en_preparacion. ... ok
+
+======================================================================
+ERROR: test_carga_demo_puede_reiniciar_solo_los_pedidos_de_prueba (Cocinaapp.tests.CocinaModuloCTests.test_carga_demo_puede_reiniciar_solo_los_pedidos_de_prueba)
+La opción --reiniciar reemplaza los pedidos demo y deja los demás.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/run/orig/QuickLunch-Modulo-C-main/Cocinaapp/tests.py", line 482, in test_carga_demo_puede_reiniciar_solo_los_pedidos_de_prueba
+    call_command("cargar_datos_demo", reiniciar=True)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/django/core/management/__init__.py", line 195, in call_command
+    return command.execute(*args, **defaults)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/django/core/management/base.py", line 466, in execute
+    output = self.handle(*args, **options)
+  File "/home/claude/run/orig/QuickLunch-Modulo-C-main/Cocinaapp/management/commands/cargar_datos_demo.py", line 120, in handle
+    pedidos_borrados = self.eliminar_pedidos_demo(usuarios_trabajador)
+  File "/home/claude/run/orig/QuickLunch-Modulo-C-main/Cocinaapp/management/commands/cargar_datos_demo.py", line 449, in eliminar_pedidos_demo
+    Historial.objects.filter(entidad__in=nombres_historial).delete()
+    ^^^^^^^^^
+NameError: name 'Historial' is not defined
+
+----------------------------------------------------------------------
+Ran 14 tests in 16.579s
+
+FAILED (errors=1)
+Destroying test database for alias 'default' ('test_cocina_bd')...

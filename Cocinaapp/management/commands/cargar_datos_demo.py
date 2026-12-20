@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
-from Cocinaapp.models import DetallePedido, Pedido, Producto
+from Cocinaapp.models import DetallePedido, EstadoPreparacion, Historial, Pedido, Producto
 from Cocinaapp.services import cambiar_estado_pedido
 
 
@@ -97,10 +97,7 @@ class Command(BaseCommand):
             grupo_trabajador, _ = Group.objects.get_or_create(name="Trabajador")
 
             usuarios_cocina = self.crear_usuarios(
-                [
-                    ("cocina_demo1", "Camila", "Soto"),
-                    ("cocina_demo2", "Diego", "Rojas"),
-                ],
+                [("cocina_demo1", "Camila", "Soto"), ("cocina_demo2", "Diego", "Rojas")],
                 grupo_cocina,
                 CLAVE_COCINA_DEMO,
             )
@@ -140,11 +137,7 @@ class Command(BaseCommand):
                 return
 
             self.guardar_pedidos(
-                pedidos_demo,
-                usuarios_trabajador,
-                usuarios_cocina,
-                productos,
-                fecha_base,
+                pedidos_demo, usuarios_trabajador, usuarios_cocina, productos, fecha_base
             )
 
             # Si algo quedó mal, se revierte todo antes de terminar el comando.
@@ -155,10 +148,7 @@ class Command(BaseCommand):
         )
         self.stdout.write(f"Productos revisados: {len(PRODUCTOS_DEMO)}")
         self.stdout.write("Pedidos creados: 15, repartidos en cuatro fechas.")
-        self.stdout.write(
-            "Cocina: cocina_demo1 o cocina_demo2 "
-            f"(clave: {CLAVE_COCINA_DEMO})"
-        )
+        self.stdout.write(f"Cocina: cocina_demo1 o cocina_demo2 (clave: {CLAVE_COCINA_DEMO})")
         self.stdout.write(
             "Trabajadores: trabajador_demo1, trabajador_demo2 o trabajador_demo3 "
             f"(clave: {CLAVE_TRABAJADOR_DEMO})"
@@ -174,140 +164,42 @@ class Command(BaseCommand):
         Returns:
             Lista con el trabajador, fecha relativa, estado, productos y cambios.
         """
-        return [
-            # Hoy: tres pedidos confirmados de dos porciones de pollo con arroz.
-            {
-                "trabajador": "trabajador_demo1",
-                "dias": 0,
-                "estado": "confirmado",
-                "productos": [("Pollo con arroz", 2)],
-                "cambios": [],
-            },
-            {
-                "trabajador": "trabajador_demo2",
-                "dias": 0,
-                "estado": "confirmado",
-                "productos": [("Pollo con arroz", 2)],
-                "cambios": [],
-            },
-            {
-                "trabajador": "trabajador_demo3",
-                "dias": 0,
-                "estado": "confirmado",
-                "productos": [("Pollo con arroz", 2)],
-                "cambios": [],
-            },
-            {
-                "trabajador": "trabajador_demo1",
-                "dias": 0,
-                "estado": "cancelado",
-                "productos": [("Pollo con arroz", 5)],
-                "cambios": [],
-            },
+        # Nombres cortos para que cada pedido quepa en una fila.
+        t1, t2, t3 = "trabajador_demo1", "trabajador_demo2", "trabajador_demo3"
+        c1, c2 = "cocina_demo1", "cocina_demo2"
+        en_prep, listo = "en_preparacion", "preparado"
+        conf, canc = "confirmado", "cancelado"
+        motivo = "Se detectó falta de guarnición antes de emplatar."
+        # Avanza dos etapas y luego retrocede una con justificación.
+        con_retroceso = [(en_prep, c1, ""), (listo, c1, ""), (en_prep, c2, motivo)]
 
+        # Cada fila: (trabajador, días desde hoy, estado, productos, cambios).
+        # productos = [(nombre, porciones)]; cambios = [(estado nuevo, cuenta de Cocina, motivo)].
+        filas = [
+            # Hoy: tres pedidos confirmados de dos porciones y uno cancelado de cinco.
+            (t1, 0, conf, [("Pollo con arroz", 2)], []),
+            (t2, 0, conf, [("Pollo con arroz", 2)], []),
+            (t3, 0, conf, [("Pollo con arroz", 2)], []),
+            (t1, 0, canc, [("Pollo con arroz", 5)], []),
             # Mañana: pedidos variados para revisar el avance y el historial.
-            {
-                "trabajador": "trabajador_demo1",
-                "dias": 1,
-                "estado": "confirmado",
-                "productos": [("Carne con puré", 2), ("Ensalada César", 1)],
-                "cambios": [("en_preparacion", "cocina_demo1", "")],
-            },
-            {
-                "trabajador": "trabajador_demo2",
-                "dias": 1,
-                "estado": "confirmado",
-                "productos": [("Tallarines boloñesa", 2)],
-                "cambios": [
-                    ("en_preparacion", "cocina_demo1", ""),
-                    ("preparado", "cocina_demo1", ""),
-                    (
-                        "en_preparacion",
-                        "cocina_demo2",
-                        "Se detectó falta de guarnición antes de emplatar.",
-                    ),
-                ],
-            },
-            {
-                "trabajador": "trabajador_demo3",
-                "dias": 1,
-                "estado": "confirmado",
-                "productos": [("Lentejas", 2)],
-                "cambios": [("en_preparacion", "cocina_demo2", "")],
-            },
-            {
-                "trabajador": "trabajador_demo2",
-                "dias": 1,
-                "estado": "cancelado",
-                "productos": [("Tallarines boloñesa", 5)],
-                "cambios": [],
-            },
-
+            (t1, 1, conf, [("Carne con puré", 2), ("Ensalada César", 1)], [(en_prep, c1, "")]),
+            (t2, 1, conf, [("Tallarines boloñesa", 2)], con_retroceso),
+            (t3, 1, conf, [("Lentejas", 2)], [(en_prep, c2, "")]),
+            (t2, 1, canc, [("Tallarines boloñesa", 5)], []),
             # Pasado mañana: otros platos y pedidos en distintas etapas.
-            {
-                "trabajador": "trabajador_demo1",
-                "dias": 2,
-                "estado": "confirmado",
-                "productos": [("Pollo al horno con papas", 2)],
-                "cambios": [
-                    ("en_preparacion", "cocina_demo1", ""),
-                    ("preparado", "cocina_demo1", ""),
-                ],
-            },
-            {
-                "trabajador": "trabajador_demo2",
-                "dias": 2,
-                "estado": "confirmado",
-                "productos": [("Pastel de choclo", 1)],
-                "cambios": [("en_preparacion", "cocina_demo2", "")],
-            },
-            {
-                "trabajador": "trabajador_demo3",
-                "dias": 2,
-                "estado": "confirmado",
-                "productos": [("Merluza con puré", 2)],
-                "cambios": [
-                    ("en_preparacion", "cocina_demo2", ""),
-                    ("preparado", "cocina_demo2", ""),
-                ],
-            },
-            {
-                "trabajador": "trabajador_demo3",
-                "dias": 2,
-                "estado": "cancelado",
-                "productos": [("Porotos granados", 5)],
-                "cambios": [],
-            },
-
+            (t1, 2, conf, [("Pollo al horno con papas", 2)], [(en_prep, c1, ""), (listo, c1, "")]),
+            (t2, 2, conf, [("Pastel de choclo", 1)], [(en_prep, c2, "")]),
+            (t3, 2, conf, [("Merluza con puré", 2)], [(en_prep, c2, ""), (listo, c2, "")]),
+            (t3, 2, canc, [("Porotos granados", 5)], []),
             # Dentro de tres días: pedidos pendientes para completar la muestra.
-            {
-                "trabajador": "trabajador_demo1",
-                "dias": 3,
-                "estado": "confirmado",
-                "productos": [("Ensalada mixta", 1), ("Jugo natural de naranja", 1)],
-                "cambios": [],
-            },
-            {
-                "trabajador": "trabajador_demo2",
-                "dias": 3,
-                "estado": "confirmado",
-                "productos": [("Bistec con papas", 2)],
-                "cambios": [("en_preparacion", "cocina_demo1", "")],
-            },
-            {
-                "trabajador": "trabajador_demo3",
-                "dias": 3,
-                "estado": "confirmado",
-                "productos": [("Pescado al horno con arroz", 2)],
-                "cambios": [],
-            },
+            (t1, 3, conf, [("Ensalada mixta", 1), ("Jugo natural de naranja", 1)], []),
+            (t2, 3, conf, [("Bistec con papas", 2)], [(en_prep, c1, "")]),
+            (t3, 3, conf, [("Pescado al horno con arroz", 2)], []),
         ]
+        campos = ("trabajador", "dias", "estado", "productos", "cambios")
+        return [dict(zip(campos, fila)) for fila in filas]
 
-    def validar_lista_pedidos(
-        self,
-        pedidos: list[dict[str, Any]],
-        fecha_base: date,
-    ) -> None:
+    def validar_lista_pedidos(self, pedidos: list[dict[str, Any]], fecha_base: date) -> None:
         """Comprueba que la lista no repita pedidos activos por persona y fecha.
 
         Los pedidos cancelados no cuentan para esta regla.
@@ -351,8 +243,7 @@ class Command(BaseCommand):
             CommandError: Si una persona tiene más de un pedido activo en una fecha.
         """
         repetidos = (
-            Pedido.objects
-            .exclude(estado="cancelado")
+            Pedido.objects.exclude(estado="cancelado")
             .values("usuario__username", "fecha_servicio")
             .annotate(total=Count("id"))
             .filter(total__gt=1)
@@ -371,10 +262,7 @@ class Command(BaseCommand):
             )
 
     def crear_usuarios(
-        self,
-        datos: list[tuple[str, str, str]],
-        grupo: Group,
-        clave: str,
+        self, datos: list[tuple[str, str, str]], grupo: Group, clave: str
     ) -> dict[str, User]:
         """Crea las cuentas de prueba y les asigna el grupo correspondiente.
 
@@ -411,17 +299,13 @@ class Command(BaseCommand):
 
         for nombre, precio in PRODUCTOS_DEMO:
             producto, _ = Producto.objects.get_or_create(
-                nombre=nombre,
-                defaults={"precio": precio, "activo": True},
+                nombre=nombre, defaults={"precio": precio, "activo": True}
             )
             productos[nombre] = producto
 
         return productos
 
-    def eliminar_pedidos_demo(
-        self,
-        usuarios_trabajador: dict[str, User],
-    ) -> int:
+    def eliminar_pedidos_demo(self, usuarios_trabajador: dict[str, User]) -> int:
         """Elimina pedidos de las cuentas demo para volver a cargar el ejemplo.
 
         Solo se usa con la opción --reiniciar. Primero elimina los detalles y los
@@ -435,9 +319,9 @@ class Command(BaseCommand):
             Cantidad de pedidos de demostración que se eliminaron.
         """
         ids_pedidos = list(
-            Pedido.objects
-            .filter(usuario__in=list(usuarios_trabajador.values()))
-            .values_list("id", flat=True)
+            Pedido.objects.filter(usuario__in=list(usuarios_trabajador.values())).values_list(
+                "id", flat=True
+            )
         )
 
         if not ids_pedidos:
@@ -481,9 +365,7 @@ class Command(BaseCommand):
 
             for nombre_producto, cantidad in datos_pedido["productos"]:
                 DetallePedido.objects.create(
-                    pedido=pedido,
-                    producto=productos[nombre_producto],
-                    cantidad=cantidad,
+                    pedido=pedido, producto=productos[nombre_producto], cantidad=cantidad
                 )
 
             # Los cambios pasan por el mismo servicio que se usa desde la pantalla.

@@ -1,0 +1,37 @@
+-- Recuento de pedidos activos por trabajador y fecha
++------------------+----------------+-----------------+
+| username         | fecha_servicio | pedidos_activos |
++------------------+----------------+-----------------+
+| trabajador_demo1 | 2026-12-20     |               1 |
+| trabajador_demo2 | 2026-12-20     |               1 |
+| trabajador_demo3 | 2026-12-20     |               1 |
+| trabajador_demo1 | 2026-12-21     |               1 |
+| trabajador_demo2 | 2026-12-21     |               1 |
+| trabajador_demo3 | 2026-12-21     |               1 |
+| trabajador_demo1 | 2026-12-22     |               1 |
+| trabajador_demo2 | 2026-12-22     |               1 |
+| trabajador_demo3 | 2026-12-22     |               1 |
+| trabajador_demo1 | 2026-12-23     |               1 |
+| trabajador_demo2 | 2026-12-23     |               1 |
+| trabajador_demo3 | 2026-12-23     |               1 |
++------------------+----------------+-----------------+
+-- Grupos con más de un pedido activo (debe quedar vacío)
+(0 filas)
+-- Detalle del primer día
++------------------+------------+-----------------+----------+
+| username         | estado     | nombre          | cantidad |
++------------------+------------+-----------------+----------+
+| trabajador_demo1 | confirmado | Pollo con arroz |        2 |
+| trabajador_demo2 | confirmado | Pollo con arroz |        2 |
+| trabajador_demo3 | confirmado | Pollo con arroz |        2 |
+| trabajador_demo1 | cancelado  | Pollo con arroz |        5 |
++------------------+------------+-----------------+----------+
+-- Consolidado calculado en SQL (solo confirmados)
++-----------------+-------+
+| nombre          | total |
++-----------------+-------+
+| Pollo con arroz |     6 |
++-----------------+-------+
+17 objects imported automatically (use -v 2 for details).
+
+Consolidado del sistema: [{'producto_id': 1, 'producto__nombre': 'Pollo con arroz', 'total': 6}]

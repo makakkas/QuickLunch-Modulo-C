@@ -11,15 +11,9 @@ from .models import DetallePedido, EstadoPreparacion, Historial, Pedido
 
 
 # Cada estado solo puede avanzar o retroceder a la etapa que sigue o precede.
-AVANCES_PERMITIDOS = {
-    "pendiente": "en_preparacion",
-    "en_preparacion": "preparado",
-}
+AVANCES_PERMITIDOS = {"pendiente": "en_preparacion", "en_preparacion": "preparado"}
 
-RETROCESOS_PERMITIDOS = {
-    "en_preparacion": "pendiente",
-    "preparado": "en_preparacion",
-}
+RETROCESOS_PERMITIDOS = {"en_preparacion": "pendiente", "preparado": "en_preparacion"}
 
 
 ESTADOS_PREPARACION = ("pendiente", "en_preparacion", "preparado")
@@ -42,10 +36,7 @@ def verificar_rol(usuario: User | None, rol: str) -> None:
         raise PermissionDenied("No tienes permiso para realizar esta acción.")
 
 
-def obtener_pedidos_confirmados(
-    fecha: date,
-    estado: str = "",
-) -> QuerySet[Pedido]:
+def obtener_pedidos_confirmados(fecha: date, estado: str = "") -> QuerySet[Pedido]:
     """Busca los pedidos confirmados de una fecha y, si se indica, de un estado.
 
     Args:
@@ -56,8 +47,7 @@ def obtener_pedidos_confirmados(
         Pedidos ordenados por fecha de creación e identificador.
     """
     pedidos = (
-        Pedido.objects
-        .filter(fecha_servicio=fecha, estado="confirmado")
+        Pedido.objects.filter(fecha_servicio=fecha, estado="confirmado")
         .select_related("usuario")
         .prefetch_related("detalles__producto", "historial_estados")
         .order_by("fecha_hora_creacion", "id")
@@ -82,23 +72,48 @@ def obtener_consolidado(fecha: date) -> QuerySet:
         Filas con el identificador, nombre y cantidad total de cada producto.
     """
     return (
-        DetallePedido.objects
-        .filter(
-            pedido__fecha_servicio=fecha,
-            pedido__estado="confirmado",
-        )
+        DetallePedido.objects.filter(pedido__fecha_servicio=fecha, pedido__estado="confirmado")
         .values("producto_id", "producto__nombre")
         .annotate(total=Sum("cantidad"))
         .order_by("producto__nombre")
     )
 
 
+def validar_transicion(estado_actual: str, nuevo_estado: str, justificacion: str = "") -> str:
+    """Comprueba si un cambio de preparación está permitido.
+
+    Es una función pura: no consulta ni modifica la base de datos, por lo que
+    se puede probar de forma unitaria. Solo acepta un paso hacia adelante o un
+    paso hacia atrás; el retroceso necesita un motivo con texto.
+
+    Args:
+        estado_actual: Etapa en la que está el pedido.
+        nuevo_estado: Etapa a la que se quiere pasar.
+        justificacion: Motivo escrito por el usuario. Puede venir vacío.
+
+    Returns:
+        La justificación sin espacios al inicio ni al final.
+
+    Raises:
+        ValueError: Si el cambio salta una etapa, repite el estado actual o
+            retrocede sin justificación.
+    """
+    motivo = (justificacion or "").strip()
+    es_avance = AVANCES_PERMITIDOS.get(estado_actual) == nuevo_estado
+    es_retroceso = RETROCESOS_PERMITIDOS.get(estado_actual) == nuevo_estado
+
+    if not es_avance and not es_retroceso:
+        raise ValueError("El cambio de estado no está permitido.")
+
+    if es_retroceso and not motivo:
+        raise ValueError("Debes escribir una justificación para retroceder el estado.")
+
+    return motivo
+
+
 @transaction.atomic
 def cambiar_estado_pedido(
-    pedido_id: int,
-    nuevo_estado: str,
-    usuario: User,
-    justificacion: str = "",
+    pedido_id: int, nuevo_estado: str, usuario: User, justificacion: str = ""
 ) -> Pedido:
     """Actualiza la preparación y registra el cambio en la misma transacción.
 
@@ -125,18 +140,7 @@ def cambiar_estado_pedido(
         raise ValueError("No se puede cambiar un pedido cancelado.")
 
     estado_actual = pedido.estado_preparacion
-    motivo = (justificacion or "").strip()
-
-    es_avance = AVANCES_PERMITIDOS.get(estado_actual) == nuevo_estado
-    es_retroceso = RETROCESOS_PERMITIDOS.get(estado_actual) == nuevo_estado
-
-    if not es_avance and not es_retroceso:
-        raise ValueError("El cambio de estado no está permitido.")
-
-    if es_retroceso and not motivo:
-        raise ValueError(
-            "Debes escribir una justificación para retroceder el estado."
-        )
+    motivo = validar_transicion(estado_actual, nuevo_estado, justificacion)
 
     # Si falla el historial o la actualización, Django revierte todo el bloque.
     EstadoPreparacion.objects.create(

@@ -1,0 +1,10 @@
+# Convenciones de formato acordadas por el equipo (PEP 8 permite hasta 99 caracteres).
+[tool.ruff]
+line-length = 99
+exclude = ["Cocinaapp/migrations"]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
